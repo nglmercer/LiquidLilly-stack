@@ -119,13 +119,21 @@ The conversion script needs to read models/caramel/*.safetensors and
 write them into the mmproj GGUF (or a separate GGUF) with the kernel
 flip documented in the probe README.
 
-Effort: revised down to final - the entire numerically risky surface
-is implemented and verified end-to-end in experiments/caramel-core
-(step.cpp passes the full 6-step trajectory). Remaining: conversion
-script packaging the caramel weights into GGUF, tokenizer wiring, and
-upstream integration following the chatterbox precedent (conversion/
-chatterbox.py + tools/mtmd/models/). Estimate: 1-2 days of mechanical
-work, zero open numerical questions.
+Status update: the conversion script now exists and is verified -
+experiments/caramel-core/convert_caramel.py produces caramel-f32.gguf
+(444 tensors, 4.6 GB FP32) embedding the full tokenizer.json and
+config.json, with every tensor verified elementwise against the fused
+safetensors layout and cross-checked against all 433 weights the
+validated C++ fixtures consume. gen_ref_cond.py reproduces the
+conditioning phase exactly (max error zero across token ids, both full
+KV caches, and all state) and a replay initializing purely from the
+GGUF contents matched the reference trace exactly. Layout and naming
+rules are documented in CONDITIONING.md.
+
+Remaining for upstream: port the validated step machine into
+tools/mtmd/models/ following the chatterbox precedent, reading weights
+from this GGUF. That is pure integration work inside llama.cpp's
+framework - every numerical question is closed.
 
 ### 4. Yield head (turn-taking policy)
 
