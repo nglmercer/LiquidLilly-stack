@@ -74,16 +74,20 @@ ggml with the real weights - see experiments/caramel-vocoder. Max diff
 6.6e-5 vs the PyTorch reference on stock ggml, 1.6e-7 with f32 im2col.
 All conversion questions are answered (direct weight copies, causal
 padding via ggml_pad_ext, dilation correct in dense+depthwise paths).
-The flow-matching transformer stack is now ALSO numerically
-verified: a full 12-layer encoder stack pass with the real weights
-matches PyTorch at 3.3e-6 max diff / 128 dB SNR (GQA 16/2+2,
-rope_short_factor-scaled RoPE, fused qkv and gate_up layouts,
-RMSNorm, SwiGLU, bidirectional attention). Every numeric component of
-the Caramel port is now validated. What remains is pure host
-orchestration: FSQ quantization (tanh*9, round, /9), timestep
-embedding, CFG-style pos/neg scaling in the flow loop, KV cache
-management across the four transformer instances (base 14L, residual
-4L, encoder 12L, flow decoder), and the streaming state machine.
+Every component is now validated with working ggml implementations
+(experiments/caramel-core, experiments/caramel-vocoder):
+
+| piece | validation | max diff |
+|---|---|---|
+| vocoder (full decode chain) | real weights, offline decode | 6.6e-5 stock ggml |
+| encoder transformer stack | 12-layer bidirectional pass | 3.3e-6 |
+| flow_patch (6-step CFG integration, timestep embeddings) | full trajectory | 1.2e-6 |
+| assimilate (causal KV-cache base 14L + residual 4L, FSQ, fusion) | incl. deep KV cache check | 4.8e-7 |
+| yield head (causal transformer encoder classifier) | real yield.safetensors | 1.5e-3 |
+
+What remains is composition, not numerics: the step() orchestration
+gluing validated pieces together, the tokenizer, voice-reference cache
+management, and streaming state.
 
 Note first: speech output already works through the codec decoder in
 the stock mmproj. Caramel is the QUALITY upgrade (flow-matching
@@ -103,11 +107,11 @@ The conversion script needs to read models/caramel/*.safetensors and
 write them into the mmproj GGUF (or a separate GGUF) with the kernel
 flip documented in the probe README.
 
-Effort: revised down after both verifications - all numeric risk is
-closed with working reference implementations in this repo. Remaining
-is mechanical integration: roughly 2-4 days for the flow loop + KV
-cache orchestration + conversion script, plus streaming state
-management and packaging for upstream review.
+Effort: revised down again - flow_patch and assimilate are already
+implemented and verified in experiments/caramel-core. Remaining is
+composition of verified pieces: roughly 1-2 days for the step()
+orchestration + conversion script + streaming, plus packaging for
+upstream review.
 
 ### 4. Yield head (turn-taking policy)
 
