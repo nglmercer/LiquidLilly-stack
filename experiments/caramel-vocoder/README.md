@@ -46,6 +46,21 @@ facts, now verified against real weights bit-closely:
 - gen_ref.py - exports weights to raw f32 and generates reference
   input/outputs with the PyTorch vocoder
 
+## Bonus: transformer stack also verified
+
+caramel_stack.cpp validates a full bidirectional stack pass of
+feat_encoder.encoder (12 layers, width 1024, fused QKV with 16 query
+and 2x2 kv heads of dim 128, custom-scaled RoPE, RMSNorm, SwiGLU,
+bidirectional attention) against the PyTorch reference on the real
+weights:
+
+    max abs diff 3.3e-6, snr 128.5 dB - STACK PASS
+
+With this, every numeric component of the Caramel port is verified:
+vocoder, attention with GQA, rope with the rope_short_factor scaling,
+fused qkv/gate_up weight layouts, rms norm. What remains is pure host
+orchestration.
+
 ## What this proves
 
 Phase 1 of experiments/IMPLEMENTATION.md has no remaining technical

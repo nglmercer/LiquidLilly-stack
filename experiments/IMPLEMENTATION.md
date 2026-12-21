@@ -74,13 +74,16 @@ ggml with the real weights - see experiments/caramel-vocoder. Max diff
 6.6e-5 vs the PyTorch reference on stock ggml, 1.6e-7 with f32 im2col.
 All conversion questions are answered (direct weight copies, causal
 padding via ggml_pad_ext, dilation correct in dense+depthwise paths).
-What remains in this component is only the flow-matching transformer
-stack, which uses exclusively standard llama-family ops (GQA 16/2,
-RoPE, RMSNorm, SwiGLU) - the most commoditized architecture in ggml -
-plus host orchestration: FSQ quantization (tanh*9, round, /9),
-timestep embedding, CFG-style pos/neg scaling, KV cache management
-across the four transformer instances (base 14L, residual 4L, encoder
-12L, flow decoder). No numeric unknowns remain.
+The flow-matching transformer stack is now ALSO numerically
+verified: a full 12-layer encoder stack pass with the real weights
+matches PyTorch at 3.3e-6 max diff / 128 dB SNR (GQA 16/2+2,
+rope_short_factor-scaled RoPE, fused qkv and gate_up layouts,
+RMSNorm, SwiGLU, bidirectional attention). Every numeric component of
+the Caramel port is now validated. What remains is pure host
+orchestration: FSQ quantization (tanh*9, round, /9), timestep
+embedding, CFG-style pos/neg scaling in the flow loop, KV cache
+management across the four transformer instances (base 14L, residual
+4L, encoder 12L, flow decoder), and the streaming state machine.
 
 Note first: speech output already works through the codec decoder in
 the stock mmproj. Caramel is the QUALITY upgrade (flow-matching
@@ -100,10 +103,11 @@ The conversion script needs to read models/caramel/*.safetensors and
 write them into the mmproj GGUF (or a separate GGUF) with the kernel
 flip documented in the probe README.
 
-Effort: revised down after the vocoder verification - the uncertain
-half is done and validated. Remaining is mechanical ggml integration:
-roughly 3-6 days for the transformer stack + flow loop + conversion
-script, plus streaming state management.
+Effort: revised down after both verifications - all numeric risk is
+closed with working reference implementations in this repo. Remaining
+is mechanical integration: roughly 2-4 days for the flow loop + KV
+cache orchestration + conversion script, plus streaming state
+management and packaging for upstream review.
 
 ### 4. Yield head (turn-taking policy)
 
