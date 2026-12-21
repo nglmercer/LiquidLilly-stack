@@ -69,6 +69,19 @@ Effort: days. Protocol design is the main decision.
 
 ### 3. Caramel-2 vocoder port (voice quality upgrade)
 
+UPDATE 2026-12-21: the vocoder half is now VERIFIED working in pure
+ggml with the real weights - see experiments/caramel-vocoder. Max diff
+6.6e-5 vs the PyTorch reference on stock ggml, 1.6e-7 with f32 im2col.
+All conversion questions are answered (direct weight copies, causal
+padding via ggml_pad_ext, dilation correct in dense+depthwise paths).
+What remains in this component is only the flow-matching transformer
+stack, which uses exclusively standard llama-family ops (GQA 16/2,
+RoPE, RMSNorm, SwiGLU) - the most commoditized architecture in ggml -
+plus host orchestration: FSQ quantization (tanh*9, round, /9),
+timestep embedding, CFG-style pos/neg scaling, KV cache management
+across the four transformer instances (base 14L, residual 4L, encoder
+12L, flow decoder). No numeric unknowns remain.
+
 Note first: speech output already works through the codec decoder in
 the stock mmproj. Caramel is the QUALITY upgrade (flow-matching
 patches + 48 kHz snake vocoder), not a blocker.
@@ -87,8 +100,10 @@ The conversion script needs to read models/caramel/*.safetensors and
 write them into the mmproj GGUF (or a separate GGUF) with the kernel
 flip documented in the probe README.
 
-Effort: 1-2 weeks, mostly careful weight layout conversion and the
-streaming state machine. No new kernels.
+Effort: revised down after the vocoder verification - the uncertain
+half is done and validated. Remaining is mechanical ggml integration:
+roughly 3-6 days for the transformer stack + flow loop + conversion
+script, plus streaming state management.
 
 ### 4. Yield head (turn-taking policy)
 
