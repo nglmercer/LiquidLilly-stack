@@ -84,10 +84,22 @@ Every component is now validated with working ggml implementations
 | flow_patch (6-step CFG integration, timestep embeddings) | full trajectory | 1.2e-6 |
 | assimilate (causal KV-cache base 14L + residual 4L, FSQ, fusion) | incl. deep KV cache check | 4.8e-7 |
 | yield head (causal transformer encoder classifier) | real yield.safetensors | 1.5e-3 |
+| step() machine (full composition, streaming vocoder, KV continuation) | 6-step real generation trajectory end-to-end, 30/30 checks | audio 4e-4, hidden states ~1e-6 |
 
-What remains is composition, not numerics: the step() orchestration
-gluing validated pieces together, the tokenizer, voice-reference cache
-management, and streaming state.
+The step() composition is now validated end-to-end in
+experiments/caramel-core/step.cpp: starting from the post-conditioning
+state at position 70, it reproduces six generation steps of real speech
+("Hi there, how are you?") with max audio diff 4.0e-4 (limit 0.02) and
+hidden-state diffs ~1e-6 - recurrent rounding amplification at the last
+step was analyzed and confirmed benign (FSQ output h stays within 1e-6
+throughout). Implementation detail: divided into vocoder.hpp /
+flow_patch.hpp / assimilate.hpp, all streaming state (convolution
+histories, transposed-conv overlap tails, KV caches) verified persistent
+across chunks. See RESULTS2.md for the per-step table and sensitivity
+analysis.
+
+What remains is packaging, not numerics: the tokenizer, voice-reference
+cache management (voices.safetensors), and the conversion script.
 
 Note first: speech output already works through the codec decoder in
 the stock mmproj. Caramel is the QUALITY upgrade (flow-matching
@@ -107,11 +119,13 @@ The conversion script needs to read models/caramel/*.safetensors and
 write them into the mmproj GGUF (or a separate GGUF) with the kernel
 flip documented in the probe README.
 
-Effort: revised down again - flow_patch and assimilate are already
-implemented and verified in experiments/caramel-core. Remaining is
-composition of verified pieces: roughly 1-2 days for the step()
-orchestration + conversion script + streaming, plus packaging for
-upstream review.
+Effort: revised down to final - the entire numerically risky surface
+is implemented and verified end-to-end in experiments/caramel-core
+(step.cpp passes the full 6-step trajectory). Remaining: conversion
+script packaging the caramel weights into GGUF, tokenizer wiring, and
+upstream integration following the chatterbox precedent (conversion/
+chatterbox.py + tools/mtmd/models/). Estimate: 1-2 days of mechanical
+work, zero open numerical questions.
 
 ### 4. Yield head (turn-taking policy)
 
