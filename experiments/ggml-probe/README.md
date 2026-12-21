@@ -13,9 +13,11 @@ Measured result (2026-12-21, Xeon CPU backend, ggml from llama.cpp):
 
 Findings that matter for an implementation:
 
-- ggml_conv_1d computes correlation but expects the kernel FLIPPED
-  relative to the PyTorch layout; conversion must reverse the kernel
-  dimension when writing weights.
+- CORRECTION (superseded by experiments/caramel-vocoder): ggml conv1d
+  computes exactly PyTorch correlation semantics, NO kernel flip. This
+  probe's own reference implemented true convolution, and the flip
+  compensated the error. See the caramel-vocoder README, which is
+  verified against real weights.
 - ggml conv pads symmetrically; causal streaming requires manual left
   padding (ggml_pad_ext) exactly like the reference Python manages
   history explicitly - the streaming history buffer design carries over
